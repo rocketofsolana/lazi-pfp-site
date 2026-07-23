@@ -72,9 +72,13 @@ module.exports = async (req, res) => {
   if (!customization) return res.status(400).json({ error: "Tell Lazi what to change first." });
   if (BLOCKED.test(customization)) return res.status(400).json({ error: "Lazi won't draw that." });
 
-  const apiKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  // Deployed functions receive the OIDC token as a request header; the env var is local-dev only.
+  const apiKey =
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.VERCEL_OIDC_TOKEN ||
+    req.headers["x-vercel-oidc-token"];
   if (!apiKey) {
-    console.error("No AI_GATEWAY_API_KEY and no VERCEL_OIDC_TOKEN — enable OIDC federation in project settings");
+    console.error("No gateway credential (env key, env OIDC, or x-vercel-oidc-token header) — enable OIDC federation in project settings");
     return res.status(500).json({ error: "Something went wrong. Try again." });
   }
 
