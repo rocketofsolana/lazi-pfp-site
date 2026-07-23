@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>$Lazi PFP Generator</title>
+<meta name="description" content="Make your own $Lazi PFP — same crayon lizard, your version." />
+<meta property="og:title" content="$Lazi PFP Generator" />
+<meta property="og:description" content="Tell Lazi what to wear. Same crayon lizard, your version." />
+<meta property="og:image" content="/lazi-og.png" />
+<link rel="icon" href="/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #FBF7EE; --ink: #1E1B16;
+    --green: #58B24C; --purple: #8B5FBF; --blue: #4A90D9;
+    --yellow: #F2C230; --pink: #E86FA4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: 'Patrick Hand', cursive; font-size: 19px;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-family: 'Gochi Hand', cursive; font-size: clamp(3.2rem, 11vw, 5rem); text-align: center; line-height: .9; }
+  h1 span { display: inline-block; }
+  .sub { font-family: 'Gochi Hand', cursive; font-size: 1.7rem; text-align: center; margin-top: -4px; }
+  .tag { text-align: center; opacity: .75; margin: 10px 0 24px; font-size: 1.25rem; }
+
+  .scribbles { display: flex; gap: 5px; justify-content: center; margin: 6px 0; }
+  .scribbles i { width: 26px; height: 8px; border-radius: 60% 40% 55% 45%; opacity: .85; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+  .chip {
+    font-family: inherit; font-size: 1rem; padding: 4px 12px; cursor: pointer;
+    background: #fff; color: var(--ink); border: 2.5px solid var(--ink);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+    transition: transform .12s ease;
+  }
+  .chip:hover { transform: rotate(1deg) scale(1.05); }
+  .chip.active { color: #fff; }
+
+  textarea {
+    width: 100%; padding: 12px 14px; font-family: inherit; font-size: 1.15rem;
+    background: #fff; color: var(--ink); border: 3px solid var(--ink); outline: none; resize: vertical;
+    border-radius: 15px 255px 15px 225px / 225px 15px 255px 15px;
+  }
+  .go {
+    width: 100%; margin-top: 12px; padding: 12px; cursor: pointer;
+    font-family: 'Gochi Hand', cursive; font-size: 1.7rem; color: #fff;
+    background: var(--green); border: 3.5px solid var(--ink);
+    text-shadow: 1.5px 1.5px 0 var(--ink);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+    transition: transform .12s ease;
+  }
+  .go:hover:enabled { transform: rotate(-1.5deg) scale(1.02); }
+  .go:disabled { background: #cfc9bd; cursor: not-allowed; }
+
+  .status { text-align: center; margin-top: 14px; font-size: 1.3rem; color: var(--purple); }
+  .error {
+    margin-top: 16px; padding: 12px; text-align: center; background: #fff;
+    border: 3px solid var(--pink);
+    border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
+  }
+
+  .result { text-align: center; margin-top: 28px; }
+  .frame {
+    display: inline-block; padding: 8px; background: #fff; transform: rotate(-1deg);
+    border: 3.5px solid var(--ink);
+    border-radius: 15px 255px 15px 225px / 225px 15px 255px 15px;
+  }
+  .frame img { display: block; width: 100%; max-width: 400px; border-radius: 12px; }
+  .dl {
+    display: inline-block; margin-top: 14px; padding: 8px 22px; text-decoration: none; color: #fff;
+    font-family: 'Gochi Hand', cursive; font-size: 1.35rem; background: var(--blue);
+    border: 3px solid var(--ink);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  }
+  .hint { margin-top: 8px; opacity: .7; font-size: 1.05rem; }
+  .foot { text-align: center; margin-top: 44px; opacity: .55; font-size: .95rem; }
+  .foot a { color: var(--ink); }
+
+  @keyframes wobble { 0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2deg)} }
+  .wobble { display: inline-block; animation: wobble 1.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .wobble{animation:none} .chip,.go{transition:none} }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">$Lazi</h1>
+  <div class="sub">PFP generator</div>
+  <div class="scribbles" aria-hidden="true"></div>
+  <p class="tag">Tell Lazi what to wear. Same crayon lizard, your version.</p>
+
+  <div class="chips" id="chips"></div>
+
+  <textarea id="input" rows="3" placeholder="e.g. give him a gold cuban chain, purple durag and a phone showing the chart going up"></textarea>
+  <button class="go" id="go">Draw my Lazi</button>
+
+  <p class="status hidden" id="status"></p>
+  <div class="error hidden" id="error"></div>
+
+  <div class="result hidden" id="result">
+    <div class="frame"><img id="img" alt="Your custom Lazi PFP" /></div>
+    <div><a class="dl" id="dl" download="my-lazi-pfp.png">save my lazi ↓</a></div>
+    <p class="hint" id="remaining"></p>
+  </div>
+
+  <p class="foot">$Lazi on Solana · art by the community · <a href="https://x.com/Doodlegenics" target="_blank" rel="noreferrer">@Doodlegenics</a></p>
+</div>
+
+<script>
+  const COLORS = ["#58B24C","#8B5FBF","#4A90D9","#F2C230","#E86FA4"];
+  const PRESETS = ["gold chain + grillz","king crown","laser eyes","backwards cap","diamond ring + champagne","rocket in the pool"];
+  const LINES = ["sharpening the crayons...","lazi is posing...","scribbling the jungle...","counting the cash pile...","adding the drool...","lighting the cigar..."];
+
+  // multicolor wobbly title
+  const title = document.getElementById("title");
+  title.innerHTML = [...title.textContent].map((ch,i) =>
+    `<span style="color:${COLORS[i%COLORS.length]};transform:rotate(${(i%2?1:-1)*3}deg)">${ch}</span>`).join("");
+
+  // scribble bar
+  document.querySelector(".scribbles").innerHTML =
+    Array.from({length:9},(_,i)=>`<i style="background:${COLORS[i%COLORS.length]};transform:rotate(${(i%3)-1}deg) translateY(${i%2?2:0}px)"></i>`).join("");
+
+  // preset chips
+  const chips = document.getElementById("chips");
+  const input = document.getElementById("input");
+  PRESETS.forEach((p,i)=>{
+    const b=document.createElement("button");
+    b.className="chip"; b.textContent=p;
+    b.onclick=()=>{ input.value=p;
+      [...chips.children].forEach(c=>{c.classList.remove("active");c.style.background="#fff";});
+      b.classList.add("active"); b.style.background=COLORS[i%COLORS.length]; };
+    chips.appendChild(b);
+  });
+
+  const go=document.getElementById("go"), status=document.getElementById("status"),
+        errBox=document.getElementById("error"), result=document.getElementById("result"),
+        img=document.getElementById("img"), dl=document.getElementById("dl"),
+        remaining=document.getElementById("remaining");
+  let lineTimer=null;
+
+  go.onclick = async () => {
+    const customization = input.value.trim();
+    if (!customization) return;
+    go.disabled = true;
+    go.innerHTML = '<span class="wobble">🖍️ drawing...</span>';
+    errBox.classList.add("hidden"); result.classList.add("hidden");
+    status.classList.remove("hidden");
+    let li = 0; status.textContent = LINES[0] + " (can take ~20s)";
+    lineTimer = setInterval(()=>{ li=(li+1)%LINES.length; status.textContent = LINES[li] + " (can take ~20s)"; }, 3500);
+
+    try {
+      const r = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customization }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Something went wrong.");
+      img.src = data.image; dl.href = data.image;
+      remaining.textContent = data.remaining > 0
+        ? `long-press / right-click to save · ${data.remaining} left today`
+        : "long-press / right-click to save · that was your last one today";
+      result.classList.remove("hidden");
+    } catch (e) {
+      errBox.textContent = e.message; errBox.classList.remove("hidden");
+    } finally {
+      clearInterval(lineTimer);
+      status.classList.add("hidden");
+      go.disabled = false; go.textContent = "Draw my Lazi";
+    }
+  };
+</script>
+</body>
+</html>
