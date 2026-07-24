@@ -7,7 +7,7 @@ const path = require("path");
 require("dotenv").config();
 
 const app = express();
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---------- Config ----------
@@ -38,6 +38,19 @@ const BASE_PROMPT = (customization) => `Edit this image. Keep the EXACT same art
 Apply ONLY this change requested by the user, drawn in the same crayon style: "${customization}"
 
 Everything not mentioned in the change must stay identical to the reference image. Square 1:1 output. No photorealism, no smooth shading, no watermark text.`;
+
+// Shoulder mode: user uploaded their own PFP (image 1); Lazi reference is image 2.
+const SHOULDER_PROMPT = (customization) => `You are given two images. IMAGE 1 is the user's own character. IMAGE 2 is the reference artwork of Lazi, a green crocodile-lizard, drawn in a childlike crayon / oil-pastel scribble style.
+
+Repaint IMAGE 1's character entirely in the EXACT art style of IMAGE 2: childlike crayon / oil-pastel scribbles on white paper, thick uneven black outlines, flat colors, scribbled textures, naive kid-drawing proportions. The character from IMAGE 1 stays the MAIN subject and must remain clearly recognizable — same species, face, outfit, colors and distinctive traits, just redrawn in crayon.
+
+Add a small version of Lazi from IMAGE 2 (green lizard, bulging white googly eyes, open mouth with tiny teeth, long pink tongue out, blue drool) sitting on the main character's shoulder.
+
+Background: crayon jungle and pool theme in green, purple, blue and yellow, like IMAGE 2.${customization ? `
+
+Also apply this request from the user, drawn in the same crayon style: "${customization}"` : ""}
+
+Square 1:1 output. No photorealism, no smooth shading, no watermark text.`;
 
 // ---------- Simple in-memory rate limiting (resets daily) ----------
 let day = new Date().toISOString().slice(0, 10);
@@ -77,10 +90,19 @@ app.post("/api/generate", async (req, res) => {
   }
 
   const customization = String(req.body?.customization || "").trim().slice(0, 300);
-  if (!customization) return res.status(400).json({ error: "Tell Lazi what to change first." });
+  const userImage = typeof req.body?.userImage === "string" ? req.body.userImage : null;
+
+  if (userImage && (!/^data:image\/(png|jpeg|webp);base64,/.test(userImage) || userImage.length > 3_000_000)) {
+    return res.status(400).json({ error: "That image didn't work. Try a normal photo or PFP." });
+  }
+  if (!customization && !userImage) {
+    return res.status(400).json({ error: "Tell Lazi what to change first." });
+  }
   if (BLOCKED.test(customization)) return res.status(400).json({ error: "Lazi won't draw that." });
 
   try {
+    const refUrl = `data:image/png;base64,${refBase64}`;
+    const prompt = userImage ? SHOULDER_PROMPT(customization) : BASE_PROMPT(customization);
     let response;
     if (PROVIDER === "vercel-gateway") {
       response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
@@ -95,8 +117,9 @@ app.post("/api/generate", async (req, res) => {
             {
               role: "user",
               content: [
-                { type: "image_url", image_url: { url: `data:image/png;base64,${refBase64}` } },
-                { type: "text", text: BASE_PROMPT(customization) },
+                ...(userImage ? [{ type: "image_url", image_url: { url: userImage } }] : []),
+                { type: "image_url", image_url: { url: refUrl } },
+                { type: "text", text: prompt },
               ],
             },
           ],
@@ -117,8 +140,14 @@ app.post("/api/generate", async (req, res) => {
             contents: [
               {
                 parts: [
+                  ...(userImage
+                    ? [{ inline_data: {
+                          mime_type: userImage.slice(5, userImage.indexOf(";")),
+                          data: userImage.slice(userImage.indexOf(",") + 1),
+                        } }]
+                    : []),
                   { inline_data: { mime_type: "image/png", data: refBase64 } },
-                  { text: BASE_PROMPT(customization) },
+                  { text: prompt },
                 ],
               },
             ],
